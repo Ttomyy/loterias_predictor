@@ -24,7 +24,7 @@ except Exception:
     ZoneInfo = None
     
 MODEL_FILE = os.path.join(os.path.dirname(__file__), '..', 'models', 'rf_multijoblib.pkl')
-WINDOW_K = 8
+WINDOW_K = 10
 NUM_MAX = 49
 PRED_FILE = os.path.join(os.path.dirname(__file__), '..', 'data','predicciones.csv')  
 
@@ -50,7 +50,9 @@ def append_prediction(prediction, fecha_predecida, algoritmo, juego=None, path=P
         writer = csv.writer(f, quoting=csv.QUOTE_MINIMAL)
         writer.writerow(row)
 
-def build_last_feature():
+def build_last_feature(window_k=None):
+    if window_k is None:
+        window_k = WINDOW_K
     df = load_processed_df()
     nums = df_to_numeros_list(df)
     prev = nums[-WINDOW_K:]
@@ -100,7 +102,7 @@ def compare_with_last(preds):
         print("→ Sugerencia: aumentar n_estimators o ajustar WINDOW_K.")
     elif len(aciertos) >= 4:
         print("→ Buen rendimiento, mantener o probar con más datos históricos.")
-'''
+
 if __name__ == '__main__':
     print('SKLearn sugerencia:', predict_next())
     preds = predict_next()
@@ -108,4 +110,22 @@ if __name__ == '__main__':
     compare_with_last(algorithm="sklearn",juego=juego_env )
     fecha = _today_madrid_iso()
     append_prediction(preds, fecha, "sklearn", juego=juego_env)  # o "keras" en el otro fichero
+'''
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description="Predict SKLearn next")
+    parser.add_argument("--window-k", "--window_k", type=int, default=WINDOW_K, dest="window_k",
+                        help=f"WINDOW_K (ventana temporal). Default={WINDOW_K}")
+    parser.add_argument("--top-k", "--top_k", type=int, default=6, dest="top_k",
+                        help="Cuántos números retornar (default 6)")
+    args = parser.parse_args()
+
+    # override global window for this run (minimal change)
+    WINDOW_K = int(args.window_k)  # local override for build_last_feature
+    print('SKLearn sugerencia:', predict_next(top_k=args.top_k))
+    preds = predict_next(top_k=args.top_k)
+    juego_env = os.environ.get("JUEGO", "primitiva")
+    compare_with_last(algorithm="sklearn", juego=juego_env)
+    fecha = _today_madrid_iso()
+    append_prediction(preds, fecha, "sklearn", juego=juego_env)
 
